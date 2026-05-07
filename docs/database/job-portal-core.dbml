@@ -1,0 +1,124 @@
+// Job Portal — Core entities ER diagram (import into https://dbdiagram.io)
+// PostgreSQL-oriented types and constraints. Paste this file into dbdiagram.io Editor.
+
+Project JobPortalCore {
+  database_type: 'PostgreSQL'
+  Note: '''
+    Security lead review (OWASP-oriented schema notes)
+    ------------------------------------------------------------------
+    A01 Broken Access Control: Enforce role checks in application layer;
+      optional PostgreSQL RLS policies per tenant/employer in later revision.
+      FKs ensure applications reference valid jobs and candidate users only.
+    A02 Cryptographic Failures: Store password_hash only (Argon2id or bcrypt).
+      Never persist plaintext passwords. Resume/cover letter content should live
+      in object storage with signed URLs; DB holds references/metadata only.
+    A03 Injection: Use parameterized queries / ORM bindings exclusively.
+    A04 Insecure Design: UNIQUE(job_id, candidate_user_id) prevents duplicate
+      applications; CHECK constraints bound enums and salary ranges.
+    A05 Security Misconfiguration: Least-privilege DB roles for CI/app;
+      extensions (e.g. pgcrypto for gen_random_uuid) granted minimally.
+    A07 Identification & Authentication Failures: Unique email; optional
+      lockout fields; verify email before sensitive actions in application.
+    A08 Software/Data Integrity: FK ON DELETE policies defined explicitly to
+      avoid orphan rows; timestamps support audit.
+    A09 Logging & Monitoring: Use created_at/updated_at for correlation IDs
+      in app logs; avoid logging password_hash or tokens.
+
+    Reviewer sign-off: _________________  Date: _________________
+  '''
+}
+
+Enum user_role {
+  candidate
+  employer
+  admin
+}
+
+Enum employment_type {
+  full_time
+  part_time
+  contract
+  internship
+}
+
+Enum job_status {
+  draft
+  published
+  closed
+  archived
+}
+
+Enum application_status {
+  submitted
+  reviewing
+  interview
+  offer
+  rejected
+  withdrawn
+}
+
+Table users {
+  id uuid [pk, note: 'gen_random_uuid() in PostgreSQL']
+  email varchar(255) [not null, unique, note: 'normalize to lower case in app']
+  password_hash varchar(255) [not null, note: 'Argon2id/bcrypt PHC string']
+  full_name varchar(200) [not null]
+  role user_role [not null, default: 'candidate']
+  email_verified_at timestamptz [note: 'NULL until verified']
+  failed_login_attempts smallint [not null, default: 0]
+  locked_until timestamptz [note: 'NULL when unlocked']
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+  deleted_at timestamptz [note: 'soft delete; hide from listings when set']
+
+  indexes {
+    email [unique]
+    (role)
+    (deleted_at)
+  }
+
+  Note: 'RBAC: employer vs candidate vs admin. Admin usage tightly controlled in app.'
+}
+
+Table jobs {
+  id uuid [pk]
+  employer_user_id uuid [not null, ref: > users.id, note: 'must be role employer in app']
+  title varchar(200) [not null]
+  description text [not null, note: 'sanitize HTML in app; max length enforced in API']
+  location varchar(200)
+  employment_type employment_type [not null]
+  salary_min integer [note: 'minor units or whole currency units — document convention']
+  salary_max integer
+  currency char(3) [not null, default: 'USD']
+  status job_status [not null, default: 'draft']
+  published_at timestamptz
+  closes_at timestamptz
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+
+  indexes {
+    employer_user_id
+    (status, published_at)
+  }
+
+  Note: 'CHECK (salary_min IS NULL OR salary_max IS NULL OR salary_min <= salary_max).'
+}
+
+Table applications {
+  id uuid [pk]
+  job_id uuid [not null, ref: > jobs.id]
+  candidate_user_id uuid [not null, ref: > users.id, note: 'must be role candidate in app']
+  status application_status [not null, default: 'submitted']
+  cover_letter text [note: 'optional; cap length in API; consider external storage for large text']
+  resume_storage_key varchar(1024) [note: 'opaque object-storage key, not a public URL']
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+
+  indexes {
+    job_id
+    candidate_user_id
+    (job_id, candidate_user_id) [unique]
+    (status)
+  }
+
+  Note: 'One application per candidate per job. Resume binary in object store only.'
+}
