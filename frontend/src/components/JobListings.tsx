@@ -34,6 +34,7 @@ export function JobListings() {
   const [fetchState, setFetchState] = useState<FetchState>({ status: 'idle' })
 
   const debouncedCommitSearchRef = useRef<ReturnType<typeof debounce> | null>(null)
+  const lastCommittedSearchRef = useRef<string | null>(null)
 
   const query: JobListingsQuery = useMemo(
     () => ({
@@ -50,8 +51,12 @@ export function JobListings() {
 
   useEffect(() => {
     debouncedCommitSearchRef.current = debounce((value: string) => {
+      const prev = lastCommittedSearchRef.current
+      lastCommittedSearchRef.current = value
       setDebouncedQ(value)
-      setPage(1)
+      if (prev !== null && prev !== value) {
+        setPage(1)
+      }
     }, SEARCH_DEBOUNCE_MS)
 
     return () => {
@@ -100,6 +105,7 @@ export function JobListings() {
 
   const resetFilters = () => {
     debouncedCommitSearchRef.current?.cancel()
+    lastCommittedSearchRef.current = null
     setSearchInput('')
     setDebouncedQ('')
     setEmploymentType('')
