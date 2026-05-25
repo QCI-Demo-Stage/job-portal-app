@@ -1,6 +1,6 @@
-# Job Portal App — Authentication API
+# Job Portal App — Authentication & Applications API
 
-Node.js/Express service providing secure authentication endpoints for the Job Portal MVP.
+Node.js/Express service providing secure authentication and job application endpoints for the Job Portal MVP.
 
 ## Prerequisites
 
@@ -36,10 +36,24 @@ Passwords are hashed with **bcrypt** before persistence. A verification token is
 
 Validation uses **express-validator**; failed checks return `400` with an `errors` array.
 
+## Apply to a job
+
+`POST /applications` with JSON body:
+
+| Field          | Required | Description |
+|----------------|----------|-------------|
+| `jobId`        | Yes      | Positive integer; job must exist with `status` `published` |
+| `applicantId`  | Yes      | UUID of an existing user with role `candidate` |
+| `coverLetter`  | No       | Up to 10 000 characters |
+| `resumeUrl`    | No       | Valid URL, max 500 characters |
+
+The insert runs inside a **database transaction**; on failure the transaction rolls back. Duplicate applications for the same job and candidate return **409** (unique constraint). Successful creates return **201** with camelCase application fields.
+
 ## Endpoints
 
 - `GET /health` — liveness
 - `POST /auth/register` — create account
+- `POST /applications` — submit an application (validated payload, transactional insert)
 
 ## Scripts
 

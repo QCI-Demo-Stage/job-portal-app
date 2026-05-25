@@ -1,5 +1,6 @@
 const express = require('express');
 const authRoutes = require('./routes/auth');
+const applicationsRoutes = require('./routes/applications');
 
 const app = express();
 
@@ -10,6 +11,7 @@ app.get('/health', (_req, res) => {
 });
 
 app.use('/auth', authRoutes);
+app.use('/applications', applicationsRoutes);
 
 // 404
 app.use((_req, res) => {
