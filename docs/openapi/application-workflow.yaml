@@ -1,0 +1,456 @@
+openapi: 3.1.0
+info:
+  title: Job Portal — Application Workflow API
+  version: 1.0.0
+  description: |
+    REST API for candidates to submit job applications, retrieve application status,
+    and integration contracts for outbound **webhooks** (status and lifecycle events).
+
+    **Idempotency:** `POST /applications` accepts an optional `Idempotency-Key` header.
+    Retries with the same key return the same application when the original request succeeded.
+
+    **Security:** All endpoints require a valid bearer token (role-based access applies;
+    candidates may only access their own applications unless otherwise allowed by policy).
+servers:
+  - url: https://api.example.com/v1
+    description: Production
+  - url: https://staging-api.example.com/v1
+    description: Staging
+
+tags:
+  - name: Applications
+    description: Create and retrieve job applications
+  - name: Webhooks
+    description: Payloads delivered to subscriber URLs (documented for integrators)
+
+security:
+  - bearerAuth: []
+
+paths:
+  /applications:
+    post:
+      tags: [Applications]
+      operationId: createApplication
+      summary: Submit a job application
+      description: |
+        Creates an application linking a **resume** to a **job**. Validates that the
+        resume and job exist and that the caller is authorized to use them.
+        Emits `application.created` (and downstream notification hooks as configured).
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateApplicationRequest"
+            examples:
+              default:
+                value:
+                  resumeId: "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
+                  jobId: "f9e8d7c6-b5a4-3210-fedc-ba0987654321"
+      responses:
+        "201":
+          description: Application created
+          headers:
+            Location:
+              description: URI of the created application
+              schema:
+                type: string
+                format: uri
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Application"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: |
+            Conflict — e.g. duplicate application for the same candidate and job,
+            or idempotent replay with a body that does not match the original request.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                duplicate:
+                  value:
+                    code: APPLICATION_DUPLICATE
+                    message: An application for this job already exists for this candidate.
+                    requestId: "req_01HZX..."
+                    timestamp: "2026-05-25T12:00:00.000Z"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+  /applications/{id}:
+    get:
+      tags: [Applications]
+      operationId: getApplicationById
+      summary: Get application by ID
+      description: Returns the current application record including status. Caller must be authorized to read this resource.
+      parameters:
+        - $ref: "#/components/parameters/ApplicationId"
+      responses:
+        "200":
+          description: Application found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Application"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+# Outbound events the API may POST to a subscriber-configured URL (OpenAPI 3.1 webhooks).
+webhooks:
+  applicationEvent:
+    post:
+      tags: [Webhooks]
+      summary: Application lifecycle or status event
+      description: |
+        Delivered to the employer or integration **webhook URL** when an application is
+        created or its status changes. Subscribers should verify authenticity (e.g. signature
+        header, documented separately) and respond with `2xx` within a timeout window;
+        failed deliveries may be retried with exponential backoff.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ApplicationWebhookPayload"
+            examples:
+              created:
+                summary: application.created
+                value:
+                  id: "evt_01HZX9K2M4N5P6Q7R8S9T0V1W2"
+                  type: application.created
+                  apiVersion: "1.0"
+                  created: "2026-05-25T12:00:05.123Z"
+                  data:
+                    application:
+                      id: "app_01HZX9K2M4N5P6Q7R8S9T0V1W2"
+                      jobId: "f9e8d7c6-b5a4-3210-fedc-ba0987654321"
+                      resumeId: "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
+                      candidateUserId: "usr_01HZX..."
+                      status: submitted
+                      submittedAt: "2026-05-25T12:00:05.000Z"
+                      updatedAt: "2026-05-25T12:00:05.000Z"
+              statusChanged:
+                summary: application.status_changed
+                value:
+                  id: "evt_01HZX9K3M4N5P6Q7R8S9T0V1W3"
+                  type: application.status_changed
+                  apiVersion: "1.0"
+                  created: "2026-05-25T14:30:00.000Z"
+                  data:
+                    application:
+                      id: "app_01HZX9K2M4N5P6Q7R8S9T0V1W2"
+                      jobId: "f9e8d7c6-b5a4-3210-fedc-ba0987654321"
+                      resumeId: "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
+                      candidateUserId: "usr_01HZX..."
+                      status: under_review
+                      submittedAt: "2026-05-25T12:00:05.000Z"
+                      updatedAt: "2026-05-25T14:30:00.000Z"
+                    previousStatus: submitted
+      responses:
+        "200":
+          description: Webhook received and acknowledged
+        "4XX":
+          description: Client error — delivery may not be retried depending on policy
+        "5XX":
+          description: Server error — eligible for retry
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: JWT access token issued by the Job Portal auth service.
+
+  parameters:
+    ApplicationId:
+      name: id
+      in: path
+      required: true
+      description: Unique application identifier
+      schema:
+        $ref: "#/components/schemas/ApplicationId"
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: false
+      description: |
+        Unique key (UUID recommended) for safe retries of `POST /applications`.
+        Same key + same body returns the same `201` and resource; same key + different body yields `409`.
+      schema:
+        type: string
+        maxLength: 128
+        example: "7c9e6679-7425-40de-944b-e07fc1f90ae7"
+
+  responses:
+    BadRequest:
+      description: Malformed request (invalid JSON, unsupported content type, or failed basic structural validation)
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            code: BAD_REQUEST
+            message: The request could not be parsed as valid JSON.
+            requestId: "req_01HZX..."
+            timestamp: "2026-05-25T12:00:00.000Z"
+    Unauthorized:
+      description: Missing or invalid authentication credentials
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            code: UNAUTHORIZED
+            message: Authentication is required to access this resource.
+            requestId: "req_01HZX..."
+            timestamp: "2026-05-25T12:00:00.000Z"
+    Forbidden:
+      description: Authenticated but not allowed to perform this action on the resource
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            code: FORBIDDEN
+            message: You do not have permission to create an application for this job.
+            requestId: "req_01HZX..."
+            timestamp: "2026-05-25T12:00:00.000Z"
+    NotFound:
+      description: Resource not found (application, job, or resume depending on endpoint)
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            code: NOT_FOUND
+            message: No application exists with the given identifier.
+            requestId: "req_01HZX..."
+            timestamp: "2026-05-25T12:00:00.000Z"
+    UnprocessableEntity:
+      description: Semantic validation failed (business rules, cross-field constraints)
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            code: VALIDATION_FAILED
+            message: One or more fields failed validation.
+            details:
+              - field: jobId
+                message: Job is not accepting applications (closed or unpublished).
+            requestId: "req_01HZX..."
+            timestamp: "2026-05-25T12:00:00.000Z"
+    TooManyRequests:
+      description: Rate limit exceeded
+      headers:
+        Retry-After:
+          description: Seconds until the client may retry
+          schema:
+            type: integer
+            minimum: 1
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            code: RATE_LIMITED
+            message: Too many requests. Please retry after the indicated backoff period.
+            requestId: "req_01HZX..."
+            timestamp: "2026-05-25T12:00:00.000Z"
+    InternalServerError:
+      description: Unexpected server error
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            code: INTERNAL_ERROR
+            message: An unexpected error occurred. Please try again later.
+            requestId: "req_01HZX..."
+            timestamp: "2026-05-25T12:00:00.000Z"
+
+  schemas:
+    ApplicationId:
+      type: string
+      format: uuid
+      description: Server-generated application identifier
+
+    ResumeId:
+      type: string
+      format: uuid
+      description: Identifier of the candidate resume document to attach to the application
+
+    JobId:
+      type: string
+      format: uuid
+      description: Identifier of the job posting being applied to
+
+    CreateApplicationRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - resumeId
+        - jobId
+      properties:
+        resumeId:
+          $ref: "#/components/schemas/ResumeId"
+        jobId:
+          $ref: "#/components/schemas/JobId"
+
+    ApplicationStatus:
+      type: string
+      description: Current workflow state of the application
+      enum:
+        - draft
+        - submitted
+        - under_review
+        - shortlisted
+        - rejected
+        - withdrawn
+        - hired
+
+    Application:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - jobId
+        - resumeId
+        - candidateUserId
+        - status
+        - submittedAt
+        - updatedAt
+      properties:
+        id:
+          $ref: "#/components/schemas/ApplicationId"
+        jobId:
+          $ref: "#/components/schemas/JobId"
+        resumeId:
+          $ref: "#/components/schemas/ResumeId"
+        candidateUserId:
+          type: string
+          description: Owning candidate user identifier (opaque string or UUID per auth design)
+          example: "usr_01HZX9K2M4N5P6Q7R8S9T0V1W2"
+        status:
+          $ref: "#/components/schemas/ApplicationStatus"
+        submittedAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    ErrorDetail:
+      type: object
+      additionalProperties: false
+      required:
+        - field
+        - message
+      properties:
+        field:
+          type: string
+          description: Dot-path or name of the invalid field (use `body` for non-field errors)
+          example: "jobId"
+        message:
+          type: string
+          description: Human-readable explanation for this detail
+          example: "Job is not accepting applications."
+
+    Error:
+      type: object
+      additionalProperties: false
+      required:
+        - code
+        - message
+        - timestamp
+      properties:
+        code:
+          type: string
+          description: Stable machine-readable error code (UPPER_SNAKE_CASE)
+          example: VALIDATION_FAILED
+        message:
+          type: string
+          description: Human-readable summary safe to display in client UIs
+        details:
+          type: array
+          description: Optional per-field or contextual errors
+          items:
+            $ref: "#/components/schemas/ErrorDetail"
+        requestId:
+          type: string
+          description: Correlation ID for support and logs (also sent as `X-Request-Id` response header when applicable)
+          example: "req_01HZX9K2M4N5P6Q7R8S9T0V1W2"
+        timestamp:
+          type: string
+          format: date-time
+          description: ISO 8601 time when the error was generated
+
+    WebhookEventType:
+      type: string
+      description: Webhook discriminant; extend as new events are added
+      enum:
+        - application.created
+        - application.status_changed
+
+    ApplicationWebhookPayload:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - type
+        - apiVersion
+        - created
+        - data
+      properties:
+        id:
+          type: string
+          description: Unique delivery identifier (use for deduplication)
+          example: "evt_01HZX9K2M4N5P6Q7R8S9T0V1W2"
+        type:
+          $ref: "#/components/schemas/WebhookEventType"
+        apiVersion:
+          type: string
+          description: Contract version for this payload shape
+          example: "1.0"
+        created:
+          type: string
+          format: date-time
+          description: When the event was emitted
+        data:
+          $ref: "#/components/schemas/ApplicationWebhookEventData"
+
+    ApplicationWebhookEventData:
+      type: object
+      additionalProperties: false
+      required:
+        - application
+      properties:
+        application:
+          $ref: "#/components/schemas/Application"
+        previousStatus:
+          $ref: "#/components/schemas/ApplicationStatus"
+          description: Present only when `type` is `application.status_changed`
