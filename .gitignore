@@ -9,5 +9,8 @@ vendor/
 # Build / IDE
 dist/
 build/
+frontend/dist/
+server/uploads/
+
 .idea/
 *.log
