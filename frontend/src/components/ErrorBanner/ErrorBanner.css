@@ -1,0 +1,38 @@
+.error-banner {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.75rem 1rem;
+  background: #fef2f2;
+  border-bottom: 1px solid #fecaca;
+  color: #7f1d1d;
+}
+
+.error-banner__message {
+  margin: 0;
+  flex: 1;
+  font-size: 0.95rem;
+  line-height: 1.45;
+}
+
+.error-banner__dismiss {
+  font: inherit;
+  flex-shrink: 0;
+  padding: 0.35rem 0.75rem;
+  border-radius: 6px;
+  border: 1px solid #fca5a5;
+  background: #fff;
+  color: #7f1d1d;
+  cursor: pointer;
+  min-height: 2.25rem;
+}
+
+.error-banner__dismiss:focus {
+  outline: 2px solid #b91c1c;
+  outline-offset: 2px;
+}
+
+.error-banner__dismiss:hover {
+  background: #fee2e2;
+}
