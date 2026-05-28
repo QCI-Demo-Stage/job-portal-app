@@ -1,0 +1,67 @@
+.root {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.label {
+  font-weight: 600;
+  font-size: 0.9375rem;
+  color: #111827;
+}
+
+.hint {
+  margin: 0;
+  font-size: 0.875rem;
+  color: #4b5563;
+}
+
+.select {
+  width: 100%;
+}
+
+.feedback {
+  min-height: 1.25rem;
+}
+
+.status {
+  margin: 0;
+  font-size: 0.875rem;
+  color: #047857;
+}
+
+.error {
+  margin: 0;
+  font-size: 0.875rem;
+  color: #b91c1c;
+}
+
+/* react-select theming via classNamePrefix */
+:global(.skill-select__control) {
+  min-height: 2.75rem;
+  border-color: #d1d5db;
+  box-shadow: none;
+}
+
+:global(.skill-select__control:hover) {
+  border-color: #9ca3af;
+}
+
+:global(.skill-select__control--is-focused) {
+  border-color: #2563eb;
+  box-shadow: 0 0 0 1px #2563eb;
+}
+
+:global(.skill-select__multi-value) {
+  background: #e0e7ff;
+  border-radius: 0.25rem;
+}
+
+:global(.skill-select__multi-value__label) {
+  color: #1e3a8a;
+  font-size: 0.875rem;
+}
+
+:global(.skill-select__input-container) {
+  color: #111827;
+}
