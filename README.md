@@ -21,3 +21,9 @@ Copy `.env.example` to `.env` and set `VITE_API_BASE_URL` to your API origin (no
 `src/services/jobApi.ts` exposes `fetchJobs` and `searchJobs`, which call `/jobs` with query parameters such as `page`, `pageSize` / `limit`, `search`, `location`, `employmentType`, and `remote`. Responses are normalized whether the server returns `{ jobs, pagination }`, `{ data, meta }`, or similar shapes.
 
 The `JobList` component (`src/components/JobList.tsx`) manages loading and error state, debounced search (300 ms), filter controls, and pagination.
+
+## Profile skills
+
+`src/services/profileApi.ts` loads and saves skill tags via `GET` and `PUT` `/profile/skills`. The `SkillTagSelect` component (`src/components/SkillTagSelect/SkillTagSelect.tsx`) uses **react-select** `CreatableSelect` in multi-select mode so candidates can add, remove, and create tags; each change persists immediately to the API.
+
+The **Candidate profile** view (`src/pages/CandidateProfile.tsx`) hosts the skill-tag editor and is available from the app navigation.
