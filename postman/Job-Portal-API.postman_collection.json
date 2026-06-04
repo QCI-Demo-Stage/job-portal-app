@@ -1,0 +1,456 @@
+{
+  "info": {
+    "_postman_id": "job-portal-api-collection",
+    "name": "Job Portal API",
+    "description": "REST API contract tests for the Job Portal MVP — grouped by feature. Run with Newman in CI via `npm run test:api`.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://127.0.0.1:3000" }
+  ],
+  "item": [
+    {
+      "name": "Health",
+      "description": "Service liveness and readiness probes.",
+      "item": [
+        {
+          "name": "GET /health",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{baseUrl}}/health"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const healthSchema = {",
+                  "  type: 'object',",
+                  "  required: ['status'],",
+                  "  properties: { status: { type: 'string', enum: ['ok'] } },",
+                  "  additionalProperties: false",
+                  "};",
+                  "",
+                  "pm.test('Status code is 200', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Response is JSON with health schema', function () {",
+                  "  pm.response.to.be.json;",
+                  "  pm.response.to.have.jsonSchema(healthSchema);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Authentication",
+      "description": "Registration and JWT login for candidates and employers.",
+      "item": [
+        {
+          "name": "POST /auth/register (candidate)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"new.candidate.{{$timestamp}}@jobportal.test\",\n  \"password\": \"TestPass#1234\",\n  \"firstName\": \"New\",\n  \"lastName\": \"Candidate\",\n  \"role\": \"candidate\"\n}"
+            },
+            "url": "{{baseUrl}}/auth/register"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const registerSchema = {",
+                  "  type: 'object',",
+                  "  required: ['message', 'user'],",
+                  "  properties: {",
+                  "    message: { type: 'string' },",
+                  "    user: {",
+                  "      type: 'object',",
+                  "      required: ['id', 'email', 'role', 'emailVerified', 'createdAt'],",
+                  "      properties: {",
+                  "        id: { type: 'string' },",
+                  "        email: { type: 'string' },",
+                  "        role: { type: 'string', enum: ['candidate', 'employer'] },",
+                  "        emailVerified: { type: 'boolean' },",
+                  "        createdAt: { type: 'string' }",
+                  "      }",
+                  "    }",
+                  "  }",
+                  "};",
+                  "",
+                  "pm.test('Status code is 201', function () {",
+                  "  pm.response.to.have.status(201);",
+                  "});",
+                  "",
+                  "pm.test('Registration response matches schema', function () {",
+                  "  pm.response.to.be.json;",
+                  "  pm.response.to.have.jsonSchema(registerSchema);",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body.user.role).to.eql('candidate');",
+                  "  pm.collectionVariables.set('registeredEmail', body.user.email);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /auth/register (employer)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"new.employer.{{$timestamp}}@jobportal.test\",\n  \"password\": \"TestPass#1234\",\n  \"firstName\": \"New\",\n  \"lastName\": \"Employer\",\n  \"role\": \"employer\"\n}"
+            },
+            "url": "{{baseUrl}}/auth/register"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 201', function () {",
+                  "  pm.response.to.have.status(201);",
+                  "});",
+                  "",
+                  "pm.test('Employer role is returned', function () {",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body.user.role).to.eql('employer');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /auth/login (candidate)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{candidateEmail}}\",\n  \"password\": \"{{candidatePassword}}\"\n}"
+            },
+            "url": "{{baseUrl}}/auth/login"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const loginSchema = {",
+                  "  type: 'object',",
+                  "  required: ['accessToken', 'refreshToken', 'tokenType', 'expiresIn', 'user'],",
+                  "  properties: {",
+                  "    accessToken: { type: 'string', minLength: 1 },",
+                  "    refreshToken: { type: 'string', minLength: 1 },",
+                  "    tokenType: { type: 'string', enum: ['Bearer'] },",
+                  "    expiresIn: { type: 'string' },",
+                  "    user: {",
+                  "      type: 'object',",
+                  "      required: ['id', 'email', 'role'],",
+                  "      properties: {",
+                  "        id: { type: 'string' },",
+                  "        email: { type: 'string' },",
+                  "        role: { type: 'string', enum: ['candidate', 'employer'] }",
+                  "      }",
+                  "    }",
+                  "  }",
+                  "};",
+                  "",
+                  "pm.test('Status code is 200', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Login response matches schema', function () {",
+                  "  pm.response.to.be.json;",
+                  "  pm.response.to.have.jsonSchema(loginSchema);",
+                  "  const body = pm.response.json();",
+                  "  pm.environment.set('accessToken', body.accessToken);",
+                  "  pm.environment.set('applicantId', body.user.id);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /auth/login (invalid credentials)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{candidateEmail}}\",\n  \"password\": \"WrongPass#9999\"\n}"
+            },
+            "url": "{{baseUrl}}/auth/login"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 401', function () {",
+                  "  pm.response.to.have.status(401);",
+                  "});",
+                  "",
+                  "pm.test('Error payload shape', function () {",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body).to.have.property('error');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Jobs",
+      "description": "Published job listings with search, filters, and pagination.",
+      "item": [
+        {
+          "name": "GET /jobs",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": {
+              "raw": "{{baseUrl}}/jobs?page=1&pageSize=10",
+              "host": ["{{baseUrl}}"],
+              "path": ["jobs"],
+              "query": [
+                { "key": "page", "value": "1" },
+                { "key": "pageSize", "value": "10" }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const jobsListSchema = {",
+                  "  type: 'object',",
+                  "  required: ['jobs', 'pagination'],",
+                  "  properties: {",
+                  "    jobs: { type: 'array' },",
+                  "    pagination: {",
+                  "      type: 'object',",
+                  "      required: ['page', 'pageSize', 'total', 'totalPages'],",
+                  "      properties: {",
+                  "        page: { type: 'integer', minimum: 1 },",
+                  "        pageSize: { type: 'integer', minimum: 1 },",
+                  "        total: { type: 'integer', minimum: 0 },",
+                  "        totalPages: { type: 'integer', minimum: 1 }",
+                  "      }",
+                  "    }",
+                  "  }",
+                  "};",
+                  "",
+                  "pm.test('Status code is 200', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Jobs list matches schema', function () {",
+                  "  pm.response.to.be.json;",
+                  "  pm.response.to.have.jsonSchema(jobsListSchema);",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body.jobs.length).to.be.at.least(1);",
+                  "  pm.environment.set('jobId', body.jobs[0].id);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /jobs (search & filters)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": {
+              "raw": "{{baseUrl}}/jobs?search=Engineer&location=Remote&employmentType=full_time&remote=true&sortBy=published_at&sortOrder=desc",
+              "host": ["{{baseUrl}}"],
+              "path": ["jobs"],
+              "query": [
+                { "key": "search", "value": "Engineer" },
+                { "key": "location", "value": "Remote" },
+                { "key": "employmentType", "value": "full_time" },
+                { "key": "remote", "value": "true" },
+                { "key": "sortBy", "value": "published_at" },
+                { "key": "sortOrder", "value": "desc" }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Filtered results include Engineer title', function () {",
+                  "  const jobs = pm.response.json().jobs;",
+                  "  pm.expect(jobs.length).to.be.at.least(1);",
+                  "  pm.expect(jobs[0].title.toLowerCase()).to.include('engineer');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Applications",
+      "description": "Candidate application submission workflow.",
+      "item": [
+        {
+          "name": "POST /applications",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"jobId\": {{jobId}},\n  \"applicantId\": \"{{applicantId}}\",\n  \"coverLetter\": \"I am excited to apply for this role.\",\n  \"resumeUrl\": \"https://cdn.jobportal.test/resumes/casey-candidate.pdf\"\n}"
+            },
+            "url": "{{baseUrl}}/applications"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const applicationSchema = {",
+                  "  type: 'object',",
+                  "  required: ['application'],",
+                  "  properties: {",
+                  "    application: {",
+                  "      type: 'object',",
+                  "      required: ['id', 'jobId', 'applicantId', 'status', 'createdAt', 'updatedAt'],",
+                  "      properties: {",
+                  "        id: { type: 'string' },",
+                  "        jobId: { type: 'string' },",
+                  "        applicantId: { type: 'string' },",
+                  "        status: { type: 'string', enum: ['submitted'] },",
+                  "        coverLetter: { type: ['string', 'null'] },",
+                  "        resumeUrl: { type: ['string', 'null'] },",
+                  "        createdAt: { type: 'string' },",
+                  "        updatedAt: { type: 'string' }",
+                  "      }",
+                  "    }",
+                  "  }",
+                  "};",
+                  "",
+                  "pm.test('Status code is 201', function () {",
+                  "  pm.response.to.have.status(201);",
+                  "});",
+                  "",
+                  "pm.test('Application response matches schema', function () {",
+                  "  pm.response.to.be.json;",
+                  "  pm.response.to.have.jsonSchema(applicationSchema);",
+                  "  const app = pm.response.json().application;",
+                  "  pm.expect(app.applicantId).to.eql(pm.environment.get('applicantId'));",
+                  "  pm.expect(app.jobId).to.eql(pm.environment.get('jobId'));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /applications (duplicate — expect 409)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"jobId\": {{jobId}},\n  \"applicantId\": \"{{applicantId}}\"\n}"
+            },
+            "url": "{{baseUrl}}/applications"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 409 for duplicate application', function () {",
+                  "  pm.response.to.have.status(409);",
+                  "});",
+                  "",
+                  "pm.test('Validation errors array is present', function () {",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body.errors).to.be.an('array').that.is.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /applications (validation error)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"jobId\": \"not-a-number\",\n  \"applicantId\": \"not-a-uuid\"\n}"
+            },
+            "url": "{{baseUrl}}/applications"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 400', function () {",
+                  "  pm.response.to.have.status(400);",
+                  "});",
+                  "",
+                  "pm.test('Errors array matches validation contract', function () {",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body.errors).to.be.an('array');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
