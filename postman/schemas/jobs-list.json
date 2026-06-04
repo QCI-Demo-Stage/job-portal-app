@@ -1,0 +1,35 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "required": ["jobs", "pagination"],
+  "properties": {
+    "jobs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "title", "employmentType", "status"],
+        "properties": {
+          "id": { "type": "string" },
+          "title": { "type": "string" },
+          "location": { "type": "string" },
+          "employmentType": { "type": "string" },
+          "remote": { "type": "boolean" },
+          "postedAt": { "type": "string" },
+          "salaryMin": { "type": "integer" },
+          "salaryMax": { "type": "integer" },
+          "status": { "type": "string" }
+        }
+      }
+    },
+    "pagination": {
+      "type": "object",
+      "required": ["page", "pageSize", "total", "totalPages"],
+      "properties": {
+        "page": { "type": "integer", "minimum": 1 },
+        "pageSize": { "type": "integer", "minimum": 1 },
+        "total": { "type": "integer", "minimum": 0 },
+        "totalPages": { "type": "integer", "minimum": 1 }
+      }
+    }
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "required": ["application"],
+  "properties": {
+    "application": {
+      "type": "object",
+      "required": ["id", "jobId", "applicantId", "status", "createdAt", "updatedAt"],
+      "properties": {
+        "id": { "type": "string" },
+        "jobId": { "type": "string" },
+        "applicantId": { "type": "string", "format": "uuid" },
+        "status": { "type": "string", "enum": ["submitted"] },
+        "coverLetter": { "type": ["string", "null"] },
+        "resumeUrl": { "type": ["string", "null"] },
+        "createdAt": { "type": "string" },
+        "updatedAt": { "type": "string" }
+      }
+    }
+  }
+}
