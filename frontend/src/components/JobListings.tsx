@@ -1,4 +1,4 @@
-import { debounce } from 'lodash'
+import { debounce, type DebouncedFunction } from '../utils/debounce'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { fetchJobListings, type JobListing } from '../api/fetchJobListings'
 import {
@@ -33,7 +33,7 @@ export function JobListings() {
 
   const [fetchState, setFetchState] = useState<FetchState>({ status: 'idle' })
 
-  const debouncedCommitSearchRef = useRef<ReturnType<typeof debounce> | null>(null)
+  const debouncedCommitSearchRef = useRef<DebouncedFunction<[string]> | null>(null)
   const lastCommittedSearchRef = useRef<string | null>(null)
 
   const query: JobListingsQuery = useMemo(
