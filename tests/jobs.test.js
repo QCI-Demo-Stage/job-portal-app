@@ -77,6 +77,45 @@ describe('Jobs CRUD API', () => {
       expect(res.status).toBe(200);
       expect(res.body.jobs).toHaveLength(1);
       expect(res.body.jobs[0].title).toBe('React Developer');
+      expect(res.body.data).toHaveLength(1);
+      expect(res.body.total).toBe(1);
+      expect(res.body.jobs[0]).not.toHaveProperty('description');
+      expect(res.headers['cache-control']).toBe('public, max-age=60');
+    });
+
+    it('accepts q as a search alias and paginates results', async () => {
+      for (let i = 0; i < 12; i += 1) {
+        await createJob(employer.id, {
+          title: `Engineer ${i}`,
+          status: 'published',
+        });
+      }
+
+      const res = await request(app).get('/api/jobs').query({ q: 'Engineer', page: 2, limit: 5 });
+
+      expect(res.status).toBe(200);
+      expect(res.body.data).toHaveLength(5);
+      expect(res.body.page).toBe(2);
+      expect(res.body.pageSize).toBe(5);
+      expect(res.body.total).toBe(12);
+    });
+
+    it('enables gzip compression for JSON responses above the threshold', async () => {
+      for (let i = 0; i < 25; i += 1) {
+        await createJob(employer.id, {
+          title: `Compressed Job Listing ${i}`,
+          description: 'Performance audit payload padding'.repeat(20),
+          status: 'published',
+        });
+      }
+
+      const res = await request(app)
+        .get('/jobs')
+        .query({ limit: 25 })
+        .set('Accept-Encoding', 'gzip');
+
+      expect(res.status).toBe(200);
+      expect(res.headers['content-encoding']).toBe('gzip');
     });
   });
 

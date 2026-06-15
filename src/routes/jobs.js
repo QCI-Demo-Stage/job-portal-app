@@ -3,7 +3,7 @@ const { body, param, query } = require('express-validator');
 const db = require('../db');
 const { handleValidationErrors } = require('../middleware/handleValidationErrors');
 const { requireAuth } = require('../middleware/auth');
-const { serializeJob } = require('../utils/serializers');
+const { serializeJob, serializeJobSummary } = require('../utils/serializers');
 const { isUniqueViolation } = require('../utils/dbErrors');
 
 const router = express.Router();
@@ -11,33 +11,79 @@ const router = express.Router();
 const employmentTypes = ['full_time', 'part_time', 'contract', 'internship', 'temporary'];
 const jobStatuses = ['draft', 'published', 'closed', 'archived'];
 
+const LIST_CACHE_MAX_AGE_SECONDS = 60;
+
+function resolveSearchTerm(req) {
+  return (req.query.q || req.query.search || '').trim();
+}
+
+function applyJobListFilters(q, req) {
+  const searchTerm = resolveSearchTerm(req);
+  if (searchTerm) {
+    const term = `%${searchTerm}%`;
+    q = q.andWhere((builder) => {
+      builder
+        .whereRaw('LOWER(title) LIKE LOWER(?)', [term])
+        .orWhereRaw('LOWER(description) LIKE LOWER(?)', [term]);
+    });
+  }
+
+  if (req.query.location) {
+    q = q.andWhereRaw('LOWER(location) LIKE LOWER(?)', [`%${req.query.location}%`]);
+  }
+
+  if (req.query.employmentType) {
+    q = q.andWhere({ employment_type: req.query.employmentType });
+  }
+
+  return q;
+}
+
+function applyJobListSort(q, req) {
+  const sortBy = req.query.sortBy || 'posted_at';
+  if (sortBy === 'salary_desc') {
+    return q.orderBy('salary_max', 'desc').orderBy('created_at', 'desc');
+  }
+  return q.orderBy('created_at', 'desc');
+}
+
 router.get(
   '/',
   [
     query('status').optional().isIn(jobStatuses).withMessage('Invalid status filter'),
     query('search').optional().trim().isLength({ max: 200 }),
+    query('q').optional().trim().isLength({ max: 200 }),
     query('location').optional().trim().isLength({ max: 200 }),
+    query('employmentType').optional().isIn(employmentTypes),
+    query('page').optional().isInt({ min: 1 }).toInt(),
+    query('limit').optional().isInt({ min: 1, max: 100 }).toInt(),
+    query('sortBy').optional().isIn(['posted_at', 'relevance', 'salary_desc']),
   ],
   handleValidationErrors,
   async (req, res, next) => {
     try {
       const status = req.query.status || 'published';
+      const page = req.query.page || 1;
+      const limit = req.query.limit || 10;
+
       let q = db('jobs').where({ status });
+      q = applyJobListFilters(q, req);
+      q = applyJobListSort(q, req);
 
-      if (req.query.search) {
-        const term = `%${req.query.search}%`;
-        q = q.andWhere((builder) => {
-          builder
-            .whereRaw('LOWER(title) LIKE LOWER(?)', [term])
-            .orWhereRaw('LOWER(description) LIKE LOWER(?)', [term]);
-        });
-      }
-      if (req.query.location) {
-        q = q.andWhereRaw('LOWER(location) LIKE LOWER(?)', [`%${req.query.location}%`]);
+      const [{ count }] = await q.clone().count('* as count');
+      const rows = await q.limit(limit).offset((page - 1) * limit);
+
+      if (status === 'published') {
+        res.set('Cache-Control', `public, max-age=${LIST_CACHE_MAX_AGE_SECONDS}`);
       }
 
-      const rows = await q.orderBy('created_at', 'desc');
-      return res.json({ jobs: rows.map(serializeJob) });
+      return res.json({
+        data: rows.map(serializeJobSummary),
+        total: Number(count),
+        page,
+        pageSize: limit,
+        jobs: rows.map(serializeJobSummary),
+      });
     } catch (err) {
       return next(err);
     }

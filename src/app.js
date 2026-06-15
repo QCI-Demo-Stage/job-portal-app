@@ -1,3 +1,4 @@
+const compression = require('compression');
 const express = require('express');
 const authRoutes = require('./routes/auth');
 const jobsRoutes = require('./routes/jobs');
@@ -5,6 +6,7 @@ const applicationsRoutes = require('./routes/applications');
 
 const app = express();
 
+app.use(compression());
 app.use(express.json({ limit: '32kb' }));
 
 app.get('/health', (_req, res) => {
@@ -13,6 +15,7 @@ app.get('/health', (_req, res) => {
 
 app.use('/auth', authRoutes);
 app.use('/jobs', jobsRoutes);
+app.use('/api/jobs', jobsRoutes);
 app.use('/applications', applicationsRoutes);
 
 // 404
