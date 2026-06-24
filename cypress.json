@@ -1,0 +1,4 @@
+{
+  "baseUrl": "https://job-portal-app-staging.qci-demo.com",
+  "supportFile": "cypress/support/e2e.js"
+}
