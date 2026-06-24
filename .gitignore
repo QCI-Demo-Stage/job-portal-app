@@ -11,3 +11,11 @@ dist/
 build/
 .idea/
 *.log
+
+# Cypress
+cypress/videos/
+cypress/screenshots/
+
+# Code coverage
+.nyc_output/
+coverage/

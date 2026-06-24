@@ -1,0 +1,26 @@
+{
+  "name": "job-portal-app",
+  "version": "0.1.0",
+  "description": "Job Portal MVP — Cypress E2E test suite",
+  "private": true,
+  "scripts": {
+    "cypress:open": "cypress open",
+    "cypress:run": "cypress run",
+    "test:e2e": "cypress run"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/QCI-Demo-Stage/job-portal-app.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/QCI-Demo-Stage/job-portal-app/issues"
+  },
+  "homepage": "https://github.com/QCI-Demo-Stage/job-portal-app#readme",
+  "devDependencies": {
+    "@cypress/code-coverage": "^4.0.3",
+    "cypress": "^15.18.0"
+  }
+}
