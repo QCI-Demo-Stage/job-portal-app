@@ -1,0 +1,38 @@
+name: Performance Gate
+
+on:
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+    inputs:
+      target_host:
+        description: API host URL for load testing
+        required: false
+        default: http://localhost:3000
+
+jobs:
+  performance:
+    name: Locust Load Test (200 users, <500ms)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+
+      - name: Set up Python
+        uses: actions/setup-python@a26af69be951a213d473a4c7dcf9668b33b8f3ab # v5.6.0
+        with:
+          python-version: "3.12"
+
+      - name: Install Locust
+        run: pip install -r requirements-perf.txt
+
+      - name: Run load test
+        env:
+          LOCUST_HOST: ${{ github.event.inputs.target_host || 'http://localhost:3000' }}
+          LOCUST_USERS: "200"
+          LOCUST_SPAWN_RATE: "20"
+          LOCUST_RUN_TIME: "30s"
+          LOCUST_RESPONSE_THRESHOLD_MS: "500"
+        run: |
+          chmod +x scripts/run-load-test.sh
+          ./scripts/run-load-test.sh
